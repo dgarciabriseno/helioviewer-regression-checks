@@ -1,0 +1,13 @@
+{
+  "name": "helioviewer-regression-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily visual regression check for helioviewer.org",
+  "scripts": {
+    "test": "playwright test",
+    "test:update": "playwright test --update-snapshots=all"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

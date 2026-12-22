@@ -1,0 +1,86 @@
+name: Visual regression check
+
+on:
+  schedule:
+    # 12:00 UTC year-round (8 AM EDT in summer, 7 AM EST in winter).
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: Regenerate the baseline screenshot and commit it to this branch
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # commit baseline updates / push diff images to the regression-images branch
+  issues: write # open / comment on the regression issue in this repo
+
+concurrency:
+  group: regression-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash # -eo pipefail, so `| tee` doesn't mask test failures
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Update baseline
+        if: ${{ inputs.update_baseline }}
+        run: |
+          npx playwright test --update-snapshots=all
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add 'tests/*-snapshots/*.png'
+          if git diff --cached --quiet; then
+            echo "Baseline unchanged."
+          else
+            git commit -m "Update visual regression baseline (run ${GITHUB_RUN_ID})"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Run visual regression test
+        id: test
+        if: ${{ !inputs.update_baseline }}
+        continue-on-error: true
+        env:
+          FORCE_COLOR: '0'
+        run: npx playwright test 2>&1 | tee test-output.txt
+
+      - name: Upload Playwright report and test results
+        id: upload
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: File or update regression issue
+        if: ${{ steps.test.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: scripts/report-regression.sh
+
+      - name: Mark run as failed
+        if: ${{ steps.test.outcome == 'failure' }}
+        run: |
+          echo "::error::Visual regression detected (or the test errored). See the run summary and filed issue."
+          exit 1
