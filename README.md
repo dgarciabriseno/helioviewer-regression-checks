@@ -48,6 +48,14 @@ The two baselines are updated separately. When you check one of the boxes below,
   It commits the new data only if it changed. You can also run `npm run hek:update` locally and commit
   `data/hek-coronal-holes-2018-04-07.json`, because the HEK response doesn't depend on the platform.
 
+## Dependency updates
+
+Dependabot checks the npm packages and the GitHub Actions daily. Patch and minor updates are squash-merged
+automatically by the *Dependabot auto-merge* workflow. Major updates stay open for manual review.
+
+A Playwright update can change how the page renders and fail the next daily visual check. If the new rendering is
+correct, regenerate the screenshot baseline with `update_baseline` (see above).
+
 ## Running locally
 
 ```sh
