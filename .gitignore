@@ -5,3 +5,8 @@ test-output.txt
 # Local (non-Linux) baselines are for sanity checks only; CI uses the Linux baseline.
 tests/**/*-darwin.png
 tests/**/*-win32.png
+
+# HEK data check outputs
+hek-report.md
+hek-current.json
+body.md

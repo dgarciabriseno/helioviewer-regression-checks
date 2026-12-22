@@ -10,6 +10,10 @@ on:
         description: Regenerate the baseline screenshot and commit it to this branch
         type: boolean
         default: false
+      update_hek_data:
+        description: Re-fetch the HEK coronal hole data and commit it as the new baseline
+        type: boolean
+        default: false
 
 permissions:
   contents: write # commit baseline updates / push diff images to the regression-images branch
@@ -20,7 +24,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
+  screenshot:
+    # Skipped when the run was started only to refresh the HEK baseline.
+    if: ${{ !inputs.update_hek_data || inputs.update_baseline }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -49,6 +55,7 @@ jobs:
             echo "Baseline unchanged."
           else
             git commit -m "Update visual regression baseline (run ${GITHUB_RUN_ID})"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
@@ -83,4 +90,86 @@ jobs:
         if: ${{ steps.test.outcome == 'failure' }}
         run: |
           echo "::error::Visual regression detected (or the test errored). See the run summary and filed issue."
+          exit 1
+
+  hek-data:
+    # Skipped when the run was started only to refresh the screenshot baseline.
+    if: ${{ !inputs.update_baseline || inputs.update_hek_data }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      HEK_DATA_FILE: data/hek-coronal-holes-2018-04-07.json
+      HEK_ISSUE_TITLE: 'Data regression: HEK coronal hole events for 2018-04-07 changed'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Update HEK baseline
+        if: ${{ inputs.update_hek_data }}
+        run: |
+          node scripts/hek-check.mjs --update
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$HEK_DATA_FILE"
+          if git diff --cached --quiet; then
+            echo "HEK baseline unchanged."
+          else
+            git commit -m "Update HEK coronal hole baseline (run ${GITHUB_RUN_ID})"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Compare HEK data with baseline
+        id: hek
+        if: ${{ !inputs.update_hek_data }}
+        continue-on-error: true
+        run: node scripts/hek-check.mjs
+
+      - name: Upload HEK report and current data
+        id: upload
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: hek-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            hek-report.md
+            hek-current.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: File or update HEK data issue
+        if: ${{ steps.hek.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          query_url="$(node scripts/hek-check.mjs --print-url)"
+          {
+            echo "The daily HEK coronal hole data check failed on **$(TZ=America/New_York date '+%Y-%m-%d %H:%M %Z')**."
+            echo
+            echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [ -n "${ARTIFACT_URL}" ]; then
+              echo "- Report & current data (\`hek-current.json\`): ${ARTIFACT_URL}"
+            fi
+            echo "- HEK query: ${query_url}"
+            echo "- Baseline: \`${HEK_DATA_FILE}\`"
+            echo
+            if [ -f hek-report.md ]; then
+              cat hek-report.md
+            else
+              echo "**The check errored** without producing a report. See the workflow run log."
+            fi
+          } > body.md
+          scripts/file-issue.sh "$HEK_ISSUE_TITLE" body.md
+
+      - name: Mark run as failed
+        if: ${{ steps.hek.outcome == 'failure' }}
+        run: |
+          echo "::error::HEK data changed (or the check errored). See the run summary and filed issue."
           exit 1

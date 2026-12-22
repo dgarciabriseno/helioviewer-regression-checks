@@ -12,7 +12,6 @@ set -euo pipefail
 
 LOAD_URL="${LOAD_URL:-$(grep -oE 'https://helioviewer\.org/load/[A-Za-z0-9]+' tests/moving-container.spec.ts | head -n 1)}"
 
-ISSUE_REPO="$GITHUB_REPOSITORY"
 TITLE='Visual regression: #moving-container screenshot mismatch'
 IMAGES_BRANCH='regression-images'
 TEST_OUTPUT="${TEST_OUTPUT:-test-output.txt}"
@@ -95,14 +94,4 @@ else
   } >> "$body_file"
 fi
 
-existing="$(gh issue list --repo "$ISSUE_REPO" --state open --limit 20 \
-  --search "\"${TITLE}\" in:title" --json number,title \
-  --jq ".[] | select(.title == \"${TITLE}\") | .number" | head -n 1)"
-
-if [ -n "$existing" ]; then
-  echo "Commenting on existing issue #${existing} in ${ISSUE_REPO}"
-  gh issue comment "$existing" --repo "$ISSUE_REPO" --body-file "$body_file"
-else
-  echo "Creating new issue in ${ISSUE_REPO}"
-  gh issue create --repo "$ISSUE_REPO" --title "$TITLE" --body-file "$body_file"
-fi
+"$(dirname "$0")/file-issue.sh" "$TITLE" "$body_file"

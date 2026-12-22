@@ -2,10 +2,12 @@
   "name": "helioviewer-regression-check",
   "version": "1.0.0",
   "private": true,
-  "description": "Daily visual regression check for helioviewer.org",
+  "description": "Daily regression checks for helioviewer.org (visual) and HEK coronal hole data",
   "scripts": {
     "test": "playwright test",
-    "test:update": "playwright test --update-snapshots=all"
+    "test:update": "playwright test --update-snapshots=all",
+    "hek:check": "node scripts/hek-check.mjs",
+    "hek:update": "node scripts/hek-check.mjs --update"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"
