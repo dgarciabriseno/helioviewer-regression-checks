@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['html', { open: 'never' }], ['list']],
   use: {
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 1200, height: 1200 },
     deviceScaleFactor: 1,
     timezoneId: 'America/New_York',
     locale: 'en-US',

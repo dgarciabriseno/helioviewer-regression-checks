@@ -5,7 +5,7 @@ A daily GitHub Action (12:00 UTC: 8 AM EDT / 7 AM EST) that runs two independent
 1. **Visual (`screenshot` job)**: loads a saved Helioviewer state
    (<https://helioviewer.org/load/b7df2d2bcc38ead5e3404b2a7fea31f7ce02871f9e671750a45d606c126e6006>) in Chromium via
    Playwright and compares what `#moving-container` renders (the solar image tiles and event markers, clipped to the
-   1280×800 viewport, with the surrounding UI hidden) against a committed baseline screenshot.
+   1200×1200 viewport, with the surrounding UI hidden) against a committed baseline screenshot.
 2. **Data (`hek-data` job)**: fetches the coronal hole (CH) events for 2018-04-07 from the
    [Heliophysics Event Knowledgebase (HEK)](https://www.lmsal.com/hek/) and compares them with the committed baseline
    [`data/hek-coronal-holes-2018-04-07.json`](data/hek-coronal-holes-2018-04-07.json). "Events for 2018-04-07" means
